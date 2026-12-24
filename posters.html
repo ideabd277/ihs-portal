@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Generator Poster Dinding QR Code Presensi Masuk & Pulang A4 siap cetak untuk Islamic Homeschooling (IHS) Deenovate."
+    />
+    <title>Cetak Poster QR Presensi (A4) — IHS Deenovate</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23234F3D'/%3E%3Cpath d='M32 12L14 20v12c0 12.2 7.8 20.6 18 24 10.2-3.4 18-11.8 18-24V20L32 12z' fill='none' stroke='%23FFFFFF' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M24 33l5.5 5.5L41 27' fill='none' stroke='%236EE7B7' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --ihs-green: #234f3d;
+        --ihs-green-dark: #163327;
+        --ihs-green-tint: #ebf3ef;
+        --ihs-navy: #1e3a5f;
+        --ihs-navy-dark: #12243b;
+        --ihs-navy-tint: #eaf0f8;
+        --ihs-sage: #f3f7f5;
+        --ihs-gold: #c49a45;
+        --ink: #14221c;
+        --ink-muted: #52645c;
+        --border: #d7e2dc;
+        --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont,
+          "Segoe UI", Roboto, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo,
+          monospace;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      body {
+        margin: 0;
+        font-family: var(--font-sans);
+        background: #e6ece9;
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* Screen-only Control Bar */
+      .toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border);
+        padding: 14px 20px;
+      }
+
+      .toolbar-inner {
+        max-width: 980px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .toolbar-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .toolbar-title {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 800;
+        color: var(--ihs-green-dark);
+      }
+
+      .toolbar-subtitle {
+        margin: 1px 0 0;
+        font-size: 0.78rem;
+        color: var(--ink-muted);
+      }
+
+      .toolbar-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .url-input {
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        padding: 8px 11px;
+        border: 1.5px solid var(--border);
+        border-radius: 9px;
+        width: 310px;
+        max-width: 100%;
+        background: var(--ihs-sage);
+        color: var(--ink);
+      }
+
+      .btn {
+        appearance: none;
+        border: none;
+        border-radius: 9px;
+        font-family: inherit;
+        font-size: 0.82rem;
+        font-weight: 700;
+        padding: 9px 14px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        transition: opacity 0.18s ease, transform 0.1s ease;
+      }
+
+      .btn:active {
+        transform: scale(0.98);
+      }
+
+      .btn-green {
+        background: var(--ihs-green);
+        color: #ffffff;
+      }
+
+      .btn-navy {
+        background: var(--ihs-navy);
+        color: #ffffff;
+      }
+
+      .btn-outline {
+        background: #ffffff;
+        color: var(--ink);
+        border: 1.5px solid var(--border);
+      }
+
+      /* Poster Workspace */
+      .posters-stage {
+        padding: 28px 16px 48px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 32px;
+      }
+
+      /* Exact A4 Print Sheet */
+      .a4-poster {
+        width: 210mm;
+        height: 297mm;
+        background: #ffffff;
+        box-shadow: 0 22px 50px -20px rgba(18, 36, 59, 0.35);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        position: relative;
+        overflow: hidden;
+        border-radius: 6px;
+        --poster-accent: var(--ihs-green);
+        --poster-dark: var(--ihs-green-dark);
+        --poster-tint: var(--ihs-green-tint);
+      }
+
+      .a4-poster--out {
+        --poster-accent: var(--ihs-navy);
+        --poster-dark: var(--ihs-navy-dark);
+        --poster-tint: var(--ihs-navy-tint);
+      }
+
+      .poster-header {
+        background: linear-gradient(
+          145deg,
+          var(--poster-dark) 0%,
+          var(--poster-accent) 100%
+        );
+        color: #ffffff;
+        padding: 15mm 16mm 13mm;
+        position: relative;
+      }
+
+      .poster-header::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 2.2mm;
+        background: var(--ihs-gold);
+      }
+
+      .poster-institution {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10mm;
+      }
+
+      .poster-brand {
+        display: flex;
+        align-items: center;
+        gap: 4.5mm;
+      }
+
+      .poster-emblem {
+        width: 14mm;
+        height: 14mm;
+        border-radius: 3.5mm;
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        display: grid;
+        place-items: center;
+      }
+
+      .poster-emblem svg {
+        width: 8mm;
+        height: 8mm;
+      }
+
+      .poster-org-name {
+        margin: 0;
+        font-size: 13pt;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+
+      .poster-org-sub {
+        margin: 1mm 0 0;
+        font-size: 9pt;
+        color: rgba(255, 255, 255, 0.82);
+        font-weight: 500;
+      }
+
+      .poster-mode-chip {
+        padding: 2.2mm 5mm;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.16);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        font-size: 9pt;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .poster-headline-wrap {
+        margin-top: 8mm;
+        text-align: center;
+      }
+
+      .poster-kicker {
+        margin: 0;
+        font-size: 10pt;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.84);
+        font-weight: 700;
+      }
+
+      .poster-headline {
+        margin: 2mm 0 0;
+        font-size: 30pt;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        line-height: 1.08;
+      }
+
+      /* Poster Body */
+      .poster-body {
+        flex: 1;
+        padding: 12mm 16mm 10mm;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .poster-instruction-lead {
+        margin: 0;
+        font-size: 12pt;
+        color: var(--ink-muted);
+        text-align: center;
+        font-weight: 600;
+      }
+
+      .qr-frame {
+        position: relative;
+        padding: 7mm;
+        border-radius: 7mm;
+        background: #ffffff;
+        border: 1.6mm solid var(--poster-accent);
+        box-shadow: 0 8mm 18mm -10mm rgba(20, 34, 28, 0.25);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .qr-svg-wrap {
+        width: 96mm;
+        height: 96mm;
+        display: block;
+      }
+
+      .qr-svg-wrap svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      .qr-caption-pill {
+        margin-top: 4.5mm;
+        background: var(--poster-accent);
+        color: #ffffff;
+        font-size: 11pt;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 2.2mm 7mm;
+        border-radius: 999px;
+      }
+
+      .qr-url-box {
+        margin-top: 3mm;
+        font-family: var(--font-mono);
+        font-size: 8.5pt;
+        color: var(--ink-muted);
+        background: var(--poster-tint);
+        padding: 2mm 4.5mm;
+        border-radius: 2.5mm;
+        border: 0.4mm solid var(--border);
+        word-break: break-all;
+        text-align: center;
+      }
+
+      .steps-grid {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 3.5mm;
+        margin-top: 4mm;
+      }
+
+      .step-card {
+        background: var(--poster-tint);
+        border: 0.4mm solid var(--border);
+        border-radius: 3.5mm;
+        padding: 3.8mm 3.2mm;
+        text-align: center;
+      }
+
+      .step-num {
+        width: 7.5mm;
+        height: 7.5mm;
+        margin: 0 auto 2mm;
+        border-radius: 50%;
+        background: var(--poster-accent);
+        color: #ffffff;
+        font-size: 9.5pt;
+        font-weight: 800;
+        display: grid;
+        place-items: center;
+      }
+
+      .step-title {
+        margin: 0;
+        font-size: 9pt;
+        font-weight: 800;
+        color: var(--ink);
+      }
+
+      .step-desc {
+        margin: 1mm 0 0;
+        font-size: 7.6pt;
+        line-height: 1.35;
+        color: var(--ink-muted);
+      }
+
+      /* Poster Footer */
+      .poster-footer {
+        background: var(--ihs-sage);
+        border-top: 0.5mm solid var(--border);
+        padding: 5.5mm 16mm;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6mm;
+        font-size: 8pt;
+        color: var(--ink-muted);
+      }
+
+      .poster-footer strong {
+        color: var(--ink);
+        display: block;
+        font-size: 8.8pt;
+        margin-bottom: 0.6mm;
+      }
+
+      .poster-footer-right {
+        text-align: right;
+        white-space: nowrap;
+        font-weight: 700;
+        color: var(--poster-accent);
+      }
+
+      /* Print Rules — Exact 2-Page A4 Layout */
+      @page {
+        size: A4 portrait;
+        margin: 0;
+      }
+
+      @media print {
+        body {
+          background: #ffffff;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+
+        .toolbar {
+          display: none !important;
+        }
+
+        .posters-stage {
+          padding: 0;
+          gap: 0;
+          display: block;
+        }
+
+        .a4-poster {
+          width: 210mm;
+          height: 297mm;
+          box-shadow: none;
+          border-radius: 0;
+          page-break-after: always;
+          break-after: page;
+        }
+
+        .a4-poster:last-child {
+          page-break-after: auto;
+          break-after: auto;
+        }
+
+        body.print-only-in #posterOut,
+        body.print-only-out #posterIn {
+          display: none !important;
+        }
+
+        body.print-only-in #posterIn,
+        body.print-only-out #posterOut {
+          page-break-after: auto;
+          break-after: auto;
+        }
+      }
+
+      /* Responsive preview scaling on smaller mobile/tablet screens */
+      @media screen and (max-width: 840px) {
+        .a4-poster {
+          width: 100%;
+          max-width: 680px;
+          height: auto;
+          min-height: 820px;
+        }
+
+        .poster-headline {
+          font-size: 1.9rem;
+        }
+
+        .qr-svg-wrap {
+          width: 240px;
+          height: 240px;
+        }
+
+        .steps-grid {
+          grid-template-columns: 1fr 1fr;
+        }
+
+        .poster-footer {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- Screen-Only Print & URL Toolbar -->
+    <header class="toolbar">
+      <div class="toolbar-inner">
+        <div class="toolbar-left">
+          <a href="index.html" class="btn btn-outline">← Kembali ke Presensi</a>
+          <div>
+            <h1 class="toolbar-title">Poster QR Dinding (A4 Siap Cetak)</h1>
+            <p class="toolbar-subtitle">
+              2 Halaman A4 terpisah: Presensi Masuk &amp; Presensi Pulang
+            </p>
+          </div>
+        </div>
+
+        <div class="toolbar-controls">
+          <label for="baseUrlInput" class="sr-only">Base URL Portal</label>
+          <input
+            id="baseUrlInput"
+            type="url"
+            class="url-input"
+            aria-label="URL dasar portal presensi"
+          />
+          <button type="button" class="btn btn-green" id="printAllBtn">
+            Cetak Semua (2 A4)
+          </button>
+          <button type="button" class="btn btn-outline" id="printInBtn">
+            Cetak Masuk
+          </button>
+          <button type="button" class="btn btn-navy" id="printOutBtn">
+            Cetak Pulang
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="posters-stage">
+      <!-- =================================================================
+           POSTER 1: PRESENSI MASUK (CLOCK IN)
+           ================================================================= -->
+      <article class="a4-poster a4-poster--in" id="posterIn">
+        <div class="poster-header">
+          <div class="poster-institution">
+            <div class="poster-brand">
+              <div class="poster-emblem" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M12 3L4 7v5c0 5 3.5 8.5 8 9.8 4.5-1.3 8-4.8 8-9.8V7l-8-4z"
+                  />
+                  <path d="M9 12.2l2 2 4.2-4.2" />
+                </svg>
+              </div>
+              <div>
+                <p class="poster-org-name" data-school-name>
+                  Islamic Homeschooling (IHS) Deenovate
+                </p>
+                <p class="poster-org-sub">
+                  Sistem Presensi Digital Asatidz • Berbasis QR, Selfie &amp; GPS
+                </p>
+              </div>
+            </div>
+            <span class="poster-mode-chip">Clock In</span>
+          </div>
+
+          <div class="poster-headline-wrap">
+            <p class="poster-kicker">Scan QR Code Saat Kedatangan</p>
+            <h2 class="poster-headline">QR PRESENSI MASUK</h2>
+          </div>
+        </div>
+
+        <div class="poster-body">
+          <p class="poster-instruction-lead">
+            Arahkan kamera HP Anda ke kode QR di bawah ini untuk mencatat
+            <strong>Presensi Masuk (IN)</strong>
+          </p>
+
+          <div class="qr-frame">
+            <div class="qr-svg-wrap" id="qrInContainer"></div>
+            <span class="qr-caption-pill">PRESENSI MASUK • IN</span>
+          </div>
+
+          <div class="qr-url-box" id="qrInUrlText"></div>
+
+          <div class="steps-grid">
+            <div class="step-card">
+              <div class="step-num">1</div>
+              <p class="step-title">Scan QR Code</p>
+              <p class="step-desc">
+                Buka kamera HP atau Google Lens lalu pindai QR di atas.
+              </p>
+            </div>
+            <div class="step-card">
+              <div class="step-num">2</div>
+              <p class="step-title">Nama &amp; PIN</p>
+              <p class="step-desc">
+                Pilih nama Anda dan masukkan 4 digit PIN pribadi.
+              </p>
+            </div>
+            <div class="step-card">
+              <div class="step-num">3</div>
+              <p class="step-title">Selfie Langsung</p>
+              <p class="step-desc">
+                Ambil foto selfie kamera depan (otomatis ber-watermark).
+              </p>
+            </div>
+            <div class="step-card">
+              <div class="step-num">4</div>
+              <p class="step-title">Cek GPS &amp; Kirim</p>
+              <p class="step-desc">
+                Pastikan lokasi dalam radius 150m lalu tekan Kirim.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <footer class="poster-footer">
+          <div>
+            <strong data-school-name
+              >Islamic Homeschooling (IHS) Deenovate</strong
+            >
+            <span data-school-address></span>
+          </div>
+          <div class="poster-footer-right">
+            Mode: MASUK (IN)<br />
+            Radius Pondok: <span data-radius>150</span>m
+          </div>
+        </footer>
+      </article>
+
+      <!-- =================================================================
+           POSTER 2: PRESENSI PULANG (CLOCK OUT)
+           ================================================================= -->
+      <article class="a4-poster a4-poster--out" id="posterOut">
+        <div class="poster-header">
+          <div class="poster-institution">
+            <div class="poster-brand">
+              <div class="poster-emblem" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M12 3L4 7v5c0 5 3.5 8.5 8 9.8 4.5-1.3 8-4.8 8-9.8V7l-8-4z"
+                  />
+                  <path d="M9 12.2l2 2 4.2-4.2" />
+                </svg>
+              </div>
+              <div>
+                <p class="poster-org-name" data-school-name>
+                  Islamic Homeschooling (IHS) Deenovate
+                </p>
+                <p class="poster-org-sub">
+                  Sistem Presensi Digital Asatidz • Berbasis QR, Selfie &amp; GPS
+                </p>
+              </div>
+            </div>
+            <span class="poster-mode-chip">Clock Out</span>
+          </div>
+
+          <div class="poster-headline-wrap">
+            <p class="poster-kicker">Scan QR Code Sebelum Kepulangan</p>
+            <h2 class="poster-headline">QR PRESENSI PULANG</h2>
+          </div>
+        </div>
+
+        <div class="poster-body">
+          <p class="poster-instruction-lead">
+            Arahkan kamera HP Anda ke kode QR di bawah ini untuk mencatat
+            <strong>Presensi Pulang (OUT)</strong>
+          </p>
+
+          <div class="qr-frame">
+            <div class="qr-svg-wrap" id="qrOutContainer"></div>
+            <span class="qr-caption-pill">PRESENSI PULANG • OUT</span>
+          </div>
+
+          <div class="qr-url-box" id="qrOutUrlText"></div>
+
+          <div class="steps-grid">
+            <div class="step-card">
+              <div class="step-num">1</div>
+              <p class="step-title">Scan QR Code</p>
+              <p class="step-desc">
+                Pindai QR ini saat selesai bertugas di IHS Deenovate.
+              </p>
+            </div>
+            <div class="step-card">
+              <div class="step-num">2</div>
+              <p class="step-title">Nama &amp; PIN</p>
+              <p class="step-desc">
+                Pastikan nama sesuai dan masukkan 4 digit PIN Anda.
+              </p>
+            </div>
+            <div class="step-card">
+              <div class="step-num">3</div>
+              <p class="step-title">Selfie Langsung</p>
+              <p class="step-desc">
+                Ambil foto selfie langsung sebagai bukti kepulangan.
+              </p>
+            </div>
+            <div class="step-card">
+              <div class="step-num">4</div>
+              <p class="step-title">Cek GPS &amp; Kirim</p>
+              <p class="step-desc">
+                Tunggu GPS terkunci lalu tekan Kirim Presensi Pulang.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <footer class="poster-footer">
+          <div>
+            <strong data-school-name
+              >Islamic Homeschooling (IHS) Deenovate</strong
+            >
+            <span data-school-address></span>
+          </div>
+          <div class="poster-footer-right">
+            Mode: PULANG (OUT)<br />
+            Radius Pondok: <span data-radius>150</span>m
+          </div>
+        </footer>
+      </article>
+    </main>
+
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/qrcode.js"></script>
+    <script>
+      (function () {
+        "use strict";
+
+        const CONFIG = window.IHS_CONFIG || {};
+        const defaultBaseUrl =
+          CONFIG.PORTAL_BASE_URL ||
+          "https://mengayang20-debug.github.io/ihs-portal/";
+
+        const baseUrlInput = document.getElementById("baseUrlInput");
+        const qrInContainer = document.getElementById("qrInContainer");
+        const qrOutContainer = document.getElementById("qrOutContainer");
+        const qrInUrlText = document.getElementById("qrInUrlText");
+        const qrOutUrlText = document.getElementById("qrOutUrlText");
+
+        document.querySelectorAll("[data-school-name]").forEach((el) => {
+          el.textContent =
+            CONFIG.SCHOOL_NAME || "Islamic Homeschooling (IHS) Deenovate";
+        });
+        document.querySelectorAll("[data-school-address]").forEach((el) => {
+          el.textContent = CONFIG.SCHOOL_ADDRESS || "";
+        });
+        document.querySelectorAll("[data-radius]").forEach((el) => {
+          el.textContent = String(CONFIG.MAX_RADIUS_METERS || 150);
+        });
+
+        function normalizeBaseUrl(raw) {
+          const trimmed = (raw || "").trim() || defaultBaseUrl;
+          return trimmed.endsWith("/") ? trimmed : trimmed + "/";
+        }
+
+        function renderPosters(rawBaseUrl) {
+          const base = normalizeBaseUrl(rawBaseUrl);
+          const urlIn = `${base}?mode=in`;
+          const urlOut = `${base}?mode=out`;
+
+          qrInUrlText.textContent = urlIn;
+          qrOutUrlText.textContent = urlOut;
+
+          qrInContainer.innerHTML = window.IHSQRCode.renderSvg(urlIn, {
+            fg: "#163327",
+            bg: "#FFFFFF",
+            quietZone: 3,
+          });
+
+          qrOutContainer.innerHTML = window.IHSQRCode.renderSvg(urlOut, {
+            fg: "#12243B",
+            bg: "#FFFFFF",
+            quietZone: 3,
+          });
+        }
+
+        function triggerPrint(modeClass) {
+          document.body.classList.remove("print-only-in", "print-only-out");
+          if (modeClass) {
+            document.body.classList.add(modeClass);
+          }
+          window.print();
+          window.setTimeout(() => {
+            document.body.classList.remove("print-only-in", "print-only-out");
+          }, 400);
+        }
+
+        baseUrlInput.value = defaultBaseUrl;
+        renderPosters(defaultBaseUrl);
+
+        baseUrlInput.addEventListener("input", () => {
+          try {
+            renderPosters(baseUrlInput.value);
+          } catch (_err) {
+            // Keep previous valid QR while typing invalid/long string
+          }
+        });
+
+        document
+          .getElementById("printAllBtn")
+          .addEventListener("click", () => triggerPrint(""));
+        document
+          .getElementById("printInBtn")
+          .addEventListener("click", () => triggerPrint("print-only-in"));
+        document
+          .getElementById("printOutBtn")
+          .addEventListener("click", () => triggerPrint("print-only-out"));
+      })();
+    </script>
+  </body>
+</html>

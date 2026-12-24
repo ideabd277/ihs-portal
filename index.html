@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#234F3D" id="metaThemeColor" />
+    <meta
+      name="description"
+      content="Portal Presensi Digital Asatidz Islamic Homeschooling (IHS) Deenovate — Presensi Masuk dan Pulang dengan verifikasi selfie langsung, GPS geofencing, dan sinkronisasi Google Sheets."
+    />
+    <title>Presensi Asatidz — IHS Deenovate</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23234F3D'/%3E%3Cpath d='M32 12L14 20v12c0 12.2 7.8 20.6 18 24 10.2-3.4 18-11.8 18-24V20L32 12z' fill='none' stroke='%23FFFFFF' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M24 33l5.5 5.5L41 27' fill='none' stroke='%236EE7B7' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/styles.css" />
+  </head>
+
+  <body data-mode="in">
+    <div class="app-shell">
+      <!-- =================================================================
+           Header & Live WIB Clock
+           ================================================================= -->
+      <header class="portal-header">
+        <div class="header-top">
+          <div class="brand-lockup">
+            <div class="brand-mark" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M12 3L4 7v5c0 5 3.5 8.5 8 9.8 4.5-1.3 8-4.8 8-9.8V7l-8-4z" />
+                <path d="M9 12.2l2 2 4.2-4.2" />
+              </svg>
+            </div>
+            <div class="brand-text">
+              <h1 class="brand-title" id="schoolShortName">IHS Deenovate</h1>
+              <p class="brand-subtitle">Portal Presensi Asatidz</p>
+            </div>
+          </div>
+
+          <div class="mode-badge" id="modeBadge" aria-live="polite">
+            <span class="mode-badge-dot" aria-hidden="true"></span>
+            <span id="modeBadgeLabel">Masuk (IN)</span>
+          </div>
+        </div>
+
+        <!-- Subtle segmented mode switcher (fallback when scanned without ?mode=) -->
+        <nav
+          class="mode-switcher"
+          aria-label="Pilih tipe presensi"
+          role="tablist"
+        >
+          <button
+            type="button"
+            class="mode-tab is-active"
+            id="tabModeIn"
+            role="tab"
+            aria-selected="true"
+            data-mode-switch="in"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+              <polyline points="10 17 15 12 10 7" />
+              <line x1="15" y1="12" x2="3" y2="12" />
+            </svg>
+            <span>Presensi Masuk</span>
+          </button>
+
+          <button
+            type="button"
+            class="mode-tab"
+            id="tabModeOut"
+            role="tab"
+            aria-selected="false"
+            data-mode-switch="out"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span>Presensi Pulang</span>
+          </button>
+        </nav>
+
+        <!-- Live WIB Digital Clock -->
+        <section class="clock-panel" aria-label="Jam digital WIB">
+          <div class="clock-left">
+            <span class="clock-date" id="clockDate">Memuat tanggal...</span>
+            <div class="clock-time-row">
+              <span class="clock-time" id="clockTime">--:--:--</span>
+              <span class="clock-tz">WIB</span>
+            </div>
+          </div>
+          <div class="clock-mode-copy">
+            <strong id="clockModeTitle">Clock In</strong>
+            <span id="clockModeSubtitle">Catat kehadiran awal</span>
+          </div>
+        </section>
+      </header>
+
+      <!-- =================================================================
+           Main Attendance Workflow
+           ================================================================= -->
+      <main class="main-content">
+        <!-- Warning banner shown when GAS_WEB_APP_URL is still a placeholder -->
+        <div
+          class="banner banner-warning hidden"
+          id="configBanner"
+          role="alert"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
+            />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <div>
+            <span class="banner-title">Backend Google Sheets Belum Terhubung</span>
+            Isi <code>GAS_WEB_APP_URL</code> pada
+            <code>assets/js/config.js</code> dengan URL Web App dari Google Apps
+            Script agar data presensi tersimpan ke Google Sheets &amp; Drive.
+          </div>
+        </div>
+
+        <!-- Dynamic Error Banner -->
+        <div
+          class="banner banner-danger hidden"
+          id="errorBanner"
+          role="alert"
+          aria-live="assertive"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <div>
+            <span class="banner-title" id="errorBannerTitle">Presensi Gagal</span>
+            <span id="errorBannerText"></span>
+          </div>
+        </div>
+
+        <!-- Attendance Form Container -->
+        <form id="attendanceForm" novalidate>
+          <div class="form-stack">
+            <!-- Step 1: Teacher Name & 4-Digit PIN -->
+            <section class="card" aria-labelledby="headingIdentity">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="step-badge" aria-hidden="true">1</span>
+                  <div>
+                    <h2 class="card-title" id="headingIdentity">
+                      Identitas Asatidz
+                    </h2>
+                    <p class="card-subtitle">
+                      Pilih nama sesuai daftar dan masukkan 4 digit PIN pribadi
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-stack">
+                <div class="field-group">
+                  <div class="field-label-row">
+                    <label class="field-label" for="teacherSelect"
+                      >Nama Asatidz</label
+                    >
+                    <span class="field-hint" id="rosterSyncHint"
+                      >10 Asatidz terdaftar</span
+                    >
+                  </div>
+                  <div class="select-wrapper">
+                    <select
+                      id="teacherSelect"
+                      name="teacher"
+                      class="select-control"
+                      required
+                    >
+                      <option value="">-- Pilih Nama Asatidz --</option>
+                    </select>
+                    <span class="select-chevron" aria-hidden="true">
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <polyline points="6 9 12 15 18 9" />
+                      </svg>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="field-group">
+                  <div class="field-label-row">
+                    <label class="field-label" for="pinInput"
+                      >PIN Presensi (4 Digit)</label
+                    >
+                    <span class="field-hint">Diverifikasi di server</span>
+                  </div>
+                  <div class="pin-wrapper">
+                    <input
+                      id="pinInput"
+                      name="pin"
+                      type="password"
+                      class="input-control pin-input"
+                      inputmode="numeric"
+                      pattern="[0-9]{4}"
+                      maxlength="4"
+                      autocomplete="one-time-code"
+                      placeholder="Masukkan 4 digit PIN"
+                      required
+                    />
+                    <button
+                      type="button"
+                      class="pin-toggle-btn"
+                      id="pinToggleBtn"
+                      aria-label="Tampilkan PIN"
+                      aria-pressed="false"
+                    >
+                      <svg
+                        id="pinEyeOpen"
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                      <svg
+                        id="pinEyeClosed"
+                        class="hidden"
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path
+                          d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"
+                        />
+                        <line x1="1" y1="1" x2="23" y2="23" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Step 2: Live Front-Camera Selfie Only -->
+            <section class="card" aria-labelledby="headingSelfie">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="step-badge" aria-hidden="true">2</span>
+                  <div>
+                    <h2 class="card-title" id="headingSelfie">
+                      Foto Selfie Langsung
+                    </h2>
+                    <p class="card-subtitle">
+                      Hanya kamera depan aktif (tidak menerima unggah galeri)
+                    </p>
+                  </div>
+                </div>
+                <span
+                  class="status-pill status-pill--neutral"
+                  id="cameraStatusPill"
+                  >Menyiapkan...</span
+                >
+              </div>
+
+              <div class="camera-stage" id="cameraStage">
+                <video
+                  id="cameraVideo"
+                  class="camera-video hidden"
+                  autoplay
+                  playsinline
+                  muted
+                ></video>
+
+                <img
+                  id="photoPreview"
+                  class="camera-preview hidden"
+                  alt="Hasil foto selfie presensi"
+                />
+
+                <div class="camera-guide hidden" id="cameraGuide" aria-hidden="true">
+                  <div class="camera-live-tag">
+                    <span class="camera-live-dot"></span>
+                    <span>KAMERA LANGSUNG</span>
+                  </div>
+                  <div class="camera-guide-oval"></div>
+                </div>
+
+                <div class="camera-placeholder" id="cameraPlaceholder">
+                  <div class="camera-placeholder-icon" aria-hidden="true">
+                    <svg
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
+                      />
+                      <circle cx="12" cy="13" r="4" />
+                    </svg>
+                  </div>
+                  <p class="camera-placeholder-title" id="cameraPlaceholderTitle">
+                    Mengaktifkan Kamera Depan...
+                  </p>
+                  <p class="camera-placeholder-desc" id="cameraPlaceholderDesc">
+                    Izinkan akses kamera pada browser untuk mengambil foto
+                    selfie kehadiran.
+                  </p>
+                </div>
+              </div>
+
+              <div class="camera-actions">
+                <button
+                  type="button"
+                  class="btn btn-primary btn-full"
+                  id="capturePhotoBtn"
+                  disabled
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.1"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="9" />
+                    <circle cx="12" cy="12" r="4" />
+                  </svg>
+                  <span>Ambil Foto</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-full hidden"
+                  id="retakePhotoBtn"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.1"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <polyline points="1 4 1 10 7 10" />
+                    <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+                  </svg>
+                  <span>Ulangi Foto</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-full hidden"
+                  id="startCameraBtn"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.1"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
+                    />
+                    <circle cx="12" cy="13" r="4" />
+                  </svg>
+                  <span>Aktifkan Kamera</span>
+                </button>
+              </div>
+
+              <div class="camera-meta">
+                <span id="cameraMetaText">Watermark otomatis: waktu WIB &amp; GPS</span>
+                <span id="photoSizeText"></span>
+              </div>
+            </section>
+
+            <!-- Step 3: Live GPS & Geofence Verification -->
+            <section class="card" aria-labelledby="headingGps">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="step-badge" aria-hidden="true">3</span>
+                  <div>
+                    <h2 class="card-title" id="headingGps">
+                      Lokasi &amp; Geofence Pondok
+                    </h2>
+                    <p class="card-subtitle" id="radiusSubtitle">
+                      Radius area presensi normal: 150 m dari IHS Deenovate
+                    </p>
+                  </div>
+                </div>
+                <span
+                  class="status-pill status-pill--neutral"
+                  id="gpsStatusPill"
+                  >Mencari GPS...</span
+                >
+              </div>
+
+              <div class="gps-metrics">
+                <div class="metric-box">
+                  <span class="metric-label">Jarak dari Pondok</span>
+                  <span class="metric-value" id="distanceValue">—</span>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Akurasi GPS</span>
+                  <span class="metric-value" id="accuracyValue">—</span>
+                </div>
+              </div>
+
+              <div class="gps-details">
+                <span class="gps-coords" id="coordsText"
+                  >Menunggu koordinat satelit...</span
+                >
+              </div>
+
+              <div class="gps-actions">
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  id="refreshGpsBtn"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.1"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <polyline points="23 4 23 10 17 10" />
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                  </svg>
+                  <span>Refresh GPS</span>
+                </button>
+
+                <a
+                  href="#"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="map-link is-disabled"
+                  id="mapsLink"
+                  aria-disabled="true"
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.1"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                  <span>Lihat Pin di Google Maps</span>
+                </a>
+              </div>
+
+              <!-- Hard block notice if ALLOW_OUTSIDE_RADIUS_WITH_NOTE === false -->
+              <div
+                class="banner banner-danger hidden"
+                id="geofenceBlockBanner"
+                style="margin-top: 12px"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+                </svg>
+                <div>
+                  <span class="banner-title">Di Luar Radius Presensi</span>
+                  Anda berada di luar jangkauan
+                  <span id="geofenceLimitInline">150</span> meter dari Pondok.
+                  Silakan mendekat ke area sekolah lalu tekan
+                  <strong>Refresh GPS</strong>.
+                </div>
+              </div>
+
+              <!-- Note field (mandatory when outside radius & ALLOW_OUTSIDE_RADIUS_WITH_NOTE = true) -->
+              <div class="note-box hidden" id="noteContainer">
+                <div class="field-group">
+                  <div class="field-label-row">
+                    <label class="field-label" for="noteInput" id="noteLabel">
+                      Catatan / Alasan Dinas Luar (Wajib)
+                    </label>
+                    <span class="field-hint" id="noteHint"
+                      >Minimal 5 karakter</span
+                    >
+                  </div>
+                  <textarea
+                    id="noteInput"
+                    name="note"
+                    class="textarea-control"
+                    maxlength="240"
+                    placeholder="Contoh: Dinas luar mendampingi lomba tahfidz / kunjungan wali santri..."
+                  ></textarea>
+                </div>
+              </div>
+            </section>
+
+            <!-- Step 4: Readiness & Submit -->
+            <section class="card" aria-labelledby="headingSubmit">
+              <div class="card-header" style="margin-bottom: 12px">
+                <div class="card-title-group">
+                  <span class="step-badge" aria-hidden="true">4</span>
+                  <div>
+                    <h2 class="card-title" id="headingSubmit">
+                      Kirim Presensi
+                    </h2>
+                    <p class="card-subtitle">
+                      Pastikan seluruh indikator di bawah sudah siap
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <ul class="readiness-list" aria-label="Kelengkapan presensi">
+                <li class="readiness-item" id="checkIdentity">
+                  <span class="readiness-icon" aria-hidden="true">•</span>
+                  <span>Nama &amp; PIN</span>
+                </li>
+                <li class="readiness-item" id="checkPhoto">
+                  <span class="readiness-icon" aria-hidden="true">•</span>
+                  <span>Selfie Langsung</span>
+                </li>
+                <li class="readiness-item" id="checkGps">
+                  <span class="readiness-icon" aria-hidden="true">•</span>
+                  <span>Lokasi GPS</span>
+                </li>
+                <li class="readiness-item" id="checkRadius">
+                  <span class="readiness-icon" aria-hidden="true">•</span>
+                  <span>Validasi Radius</span>
+                </li>
+              </ul>
+
+              <button
+                type="submit"
+                class="btn btn-primary btn-submit"
+                id="submitBtn"
+                disabled
+              >
+                <span class="spinner hidden" id="submitSpinner" aria-hidden="true"></span>
+                <span id="submitBtnLabel">Kirim Presensi Masuk</span>
+              </button>
+            </section>
+          </div>
+        </form>
+
+        <!-- ===============================================================
+             Success Receipt View (Revealed on Verified Submission)
+             =============================================================== -->
+        <section
+          class="card receipt-card hidden"
+          id="receiptSection"
+          aria-live="polite"
+        >
+          <div class="receipt-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          </div>
+          <h2 class="receipt-title" id="receiptTitle">
+            Presensi Masuk Berhasil
+          </h2>
+          <p class="receipt-subtitle" id="receiptSubtitle">
+            Data presensi telah tercatat di Google Sheets &amp; foto tersimpan
+            di Google Drive.
+          </p>
+
+          <img
+            id="receiptPhoto"
+            class="receipt-thumb hidden"
+            alt="Bukti foto presensi"
+          />
+
+          <div class="receipt-rows">
+            <div class="receipt-row">
+              <span class="receipt-row-label">Waktu (WIB)</span>
+              <span class="receipt-row-value" id="receiptTime">—</span>
+            </div>
+            <div class="receipt-row">
+              <span class="receipt-row-label">Nama Asatidz</span>
+              <span class="receipt-row-value" id="receiptName">—</span>
+            </div>
+            <div class="receipt-row">
+              <span class="receipt-row-label">Tipe Presensi</span>
+              <span class="receipt-row-value" id="receiptMode">—</span>
+            </div>
+            <div class="receipt-row">
+              <span class="receipt-row-label">Jarak &amp; Lokasi</span>
+              <span class="receipt-row-value" id="receiptDistance">—</span>
+            </div>
+            <div class="receipt-row">
+              <span class="receipt-row-label">Status Konfirmasi</span>
+              <span class="receipt-row-value" id="receiptStatus">—</span>
+            </div>
+            <div class="receipt-row hidden" id="receiptDriveRow">
+              <span class="receipt-row-label">Bukti Foto Drive</span>
+              <span class="receipt-row-value">
+                <a
+                  href="#"
+                  id="receiptDriveLink"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >Buka Foto di Drive</a
+                >
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="btn btn-secondary btn-full"
+            id="newAttendanceBtn"
+          >
+            Catat Presensi Lainnya
+          </button>
+        </section>
+
+        <footer class="portal-footer-note">
+          <div id="schoolAddressFooter">
+            Islamic Homeschooling (IHS) Deenovate
+          </div>
+          <div style="margin-top: 4px">
+            <a href="posters.html">Cetak Poster QR Dinding (A4)</a>
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <!-- ===================================================================
+         Multi-Page Teacher Portal Bottom Navigation (Future-Ready Shell)
+         =================================================================== -->
+    <nav class="portal-nav" aria-label="Navigasi portal asatidz">
+      <a href="index.html" class="portal-nav-item is-active" aria-current="page">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="4" width="18" height="18" rx="3" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+        <span>Presensi</span>
+      </a>
+
+      <button
+        type="button"
+        class="portal-nav-item"
+        data-soon="true"
+        data-module="Izin / Cuti"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <line x1="16" y1="13" x2="8" y2="13" />
+          <line x1="16" y1="17" x2="8" y2="17" />
+        </svg>
+        <span>Izin</span>
+      </button>
+
+      <button
+        type="button"
+        class="portal-nav-item"
+        data-soon="true"
+        data-module="Jadwal Mengajar"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+        <span>Jadwal</span>
+      </button>
+
+      <button
+        type="button"
+        class="portal-nav-item"
+        data-soon="true"
+        data-module="Rekap Mukafaah"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="2" y="5" width="20" height="14" rx="2" />
+          <line x1="2" y1="10" x2="22" y2="10" />
+        </svg>
+        <span>Mukafaah</span>
+      </button>
+    </nav>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/app.js"></script>
+  </body>
+</html>
