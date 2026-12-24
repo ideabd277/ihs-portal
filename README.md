@@ -12,12 +12,14 @@ Hosted on GitHub Pages at:
 ```text
 ihs-portal/
 ├── index.html              # Mobile-first attendance app (?mode=in / ?mode=out)
+├── izin.html               # Mobile-first Izin / Sakit / Cuti submission page
 ├── posters.html            # Print-ready A4 QR code wall poster generator
 ├── assets/
 │   ├── css/styles.css      # IHS Deenovate design system (#234F3D / #1E3A5F / #F3F7F5)
 │   └── js/
 │       ├── config.js       # Public client settings ONLY (no PINs or Drive IDs)
 │       ├── app.js          # Camera, watermark, GPS Haversine & CORS-safe POST logic
+│       ├── izin.js         # Leave/Sakit/Cuti form validation, attachment & GAS sync
 │       └── qrcode.js       # Zero-dependency ISO/IEC 18004 vector SVG QR generator
 ├── backend/
 │   └── Code.gs             # Private Google Apps Script backend (paste into Google Sheet)
@@ -34,30 +36,26 @@ ihs-portal/
 1. Open [Google Drive](https://drive.google.com/) and create a dedicated folder, e.g. **`Foto Presensi IHS Deenovate`**.
 2. Open that folder and copy its **Folder ID** from the browser URL:
    `https://drive.google.com/drive/folders/`**`<COPY_THIS_FOLDER_ID>`**
-3. Leave the folder restricted to school admins (or your preferred sharing setting). The script automatically creates `YYYY-MM` monthly subfolders inside it.
+3. Leave the folder restricted to school admins (or your preferred sharing setting). The script automatically creates `YYYY-MM` monthly subfolders inside it (and `Lampiran_Izin/YYYY-MM` for optional leave attachments).
 
 ### 2. Set Up Google Sheets & `backend/Code.gs`
 1. Open your master IHS Deenovate attendance Google Sheet.
 2. Go to **Extensions → Apps Script**.
 3. Delete any starter code in `Code.gs`, then paste the entire contents of [`backend/Code.gs`](backend/Code.gs).
-4. At the top of `Code.gs`, replace:
-   ```js
-   const DRIVE_FOLDER_ID = "PASTE_GOOGLE_DRIVE_FOLDER_ID_HERE";
-   ```
-   with your Google Drive Folder ID from Step 1.
-5. Verify `SCHOOL_COORDS` matches the exact Pondok pin (Step 4 below), then click **Save** (`Ctrl+S`).
-6. In the top toolbar, select function **`setupSheets`** and click **Run**:
+4. Verify `DRIVE_FOLDER_ID` and `SCHOOL_COORDS` at the top of `Code.gs`, then click **Save** (`Ctrl+S`).
+5. In the top toolbar, select function **`setupSheets`** and click **Run**:
    - Approve the Google permissions prompt (`Review permissions → Advanced → Go to ...`).
    - This automatically initializes:
      - **`Data_Asatidz`** — Pre-seeded with the 10 IHS Deenovate Asatidz names and editable initial PINs (`1001`–`1010`). Update each teacher's PIN privately in this tab before launch!
      - **`Log_Presensi`** — Complete 14-column audit log with timestamps, GPS metrics, Google Maps link, and Drive selfie link.
-     - **Current Month Tab** (e.g. `Desember`) — Rows `8–17` for Asatidz names, Row `7` (`C–AG`) for days `1–31`, and `COUNTIF` summary columns (`AH:AL`: `Hadir`, `Izin`, `Sakit`, `Alpa`, `Cuti`).
+     - **`Log_Izin`** — Complete 11-column leave log (`Izin` / `Sakit` / `Cuti`, date range, day count, reason, class substitute note, and optional Drive attachment link).
+     - **Current Month Tab (`<Bulan> <YYYY>`, e.g. `Desember 2026`, `Januari 2027`)** — Year-safe monthly matrix with Rows `8–17` for Asatidz names, Row `7` (`C–AG`) for days `1–31`, and `COUNTIF` summary columns (`AH:AL`: `Hadir`, `Izin`, `Sakit`, `Alpa`, `Cuti`). Auto-creates new tabs every month across years.
 
 ### 3. Deploy Google Apps Script as a Web App
-1. In Apps Script, click **Deploy → New deployment**.
+1. In Apps Script, click **Deploy → New deployment** (or **Deploy → Manage deployments → Edit → New version** whenever updating `Code.gs`).
 2. Click the gear icon next to *Select type* → choose **Web app**.
 3. Set:
-   - **Description:** `IHS Deenovate Attendance API v1`
+   - **Description:** `IHS Deenovate Portal API`
    - **Execute as:** `Me`
    - **Who has access:** `Anyone`
 4. Click **Deploy** and copy the **Web app URL** (ends with `/exec`).
@@ -82,14 +80,15 @@ ihs-portal/
 3. Wait 1–2 minutes for GitHub Pages to publish:
    - Clock In: `https://ideabd277.github.io/ihs-portal/?mode=in`
    - Clock Out: `https://ideabd277.github.io/ihs-portal/?mode=out`
+   - Pengajuan Izin: `https://ideabd277.github.io/ihs-portal/izin.html`
    - Printable A4 Posters: `https://ideabd277.github.io/ihs-portal/posters.html`
 4. Open `posters.html` in Chrome/Edge, click **Cetak Semua (2 A4)**, enable **Background graphics**, and laminate/mount both QR posters at the Pondok entrance.
 
 ---
 
-## Future Portal Roadmap
+## Portal Modules & Roadmap
 
-The frontend navigation shell and modular asset layout (`assets/css/styles.css`, `assets/js/config.js`) are designed to expand cleanly into additional pages without changing the attendance workflow:
-- `izin.html` — Leave / Izin / Sakit request submissions synced to the monthly matrix (`I` / `S` / `C`)
-- `jadwal.html` — Weekly teaching schedules per Asatidz
-- `mukafaah.html` — Monthly attendance & mukafaah recap view
+- `index.html` — Live QR Attendance (Clock In & Clock Out with Selfie + GPS) ✅
+- `izin.html` — Leave / Izin / Sakit / Cuti requests synced to `Log_Izin` & `<Bulan> <YYYY>` matrix (`I` / `S` / `C`) ✅
+- `jadwal.html` — Weekly teaching schedules per Asatidz *(upcoming)*
+- `mukafaah.html` — Monthly attendance & mukafaah recap view *(upcoming)*

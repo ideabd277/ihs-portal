@@ -6,13 +6,16 @@
  *   Extensions -> Apps Script -> Code.gs
  *
  * Setup steps:
- *   1. Replace DRIVE_FOLDER_ID below with your Google Drive photo folder ID.
- *   2. Optionally adjust SCHOOL_COORDS / MAX_RADIUS_METERS to match config.js.
- *   3. Run setupSheets() once from the Apps Script editor to initialize tabs.
- *   4. Deploy -> New deployment -> Web app:
+ *   1. Verify DRIVE_FOLDER_ID & SCHOOL_COORDS below match your setup.
+ *   2. Run setupSheets() once from the Apps Script editor to initialize tabs:
+ *        - Data_Asatidz  (roster + private 4-digit PINs)
+ *        - Log_Presensi  (Clock In / Clock Out audit log)
+ *        - Log_Izin      (Leave / Sakit / Cuti submissions)
+ *        - "<Bulan> <YYYY>" (e.g. "Desember 2026", auto-created each month)
+ *   3. Deploy -> New deployment (or Manage deployments -> New version) -> Web app:
  *        - Execute as: Me
  *        - Who has access: Anyone
- *   5. Paste the resulting Web App URL (/exec) into assets/js/config.js.
+ *   4. Paste the resulting Web App URL (/exec) into assets/js/config.js.
  */
 
 // ============================================================================
@@ -31,8 +34,12 @@ const ALLOW_OUTSIDE_RADIUS_WITH_NOTE = true;
 // Prevent accidental duplicate Clock In or Clock Out on the same calendar date
 const PREVENT_DUPLICATE_SAME_DAY = true;
 
+// Maximum consecutive days allowed in a single Izin/Sakit/Cuti request
+const MAX_IZIN_DAYS = 14;
+
 const SHEET_ASATIDZ = "Data_Asatidz";
 const SHEET_LOG = "Log_Presensi";
+const SHEET_IZIN = "Log_Izin";
 const SHEET_MONTHLY_TEMPLATE = "Template_Bulanan";
 
 const INDONESIAN_MONTHS = [
@@ -50,6 +57,12 @@ const INDONESIAN_MONTHS = [
   "Desember",
 ];
 
+const IZIN_TYPE_MAP = {
+  I: "Izin",
+  S: "Sakit",
+  C: "Cuti",
+};
+
 // Official IHS Deenovate Asatidz list (exact sheet strings + editable initial PINs)
 const INITIAL_ASATIDZ = [
   { no: 1, name: "Abdul Kholik, S.Pd.I., M.Pd.", pin: "1001" },
@@ -65,7 +78,7 @@ const INITIAL_ASATIDZ = [
 ];
 
 // ============================================================================
-// One-Time Setup Helper (Run manually from Apps Script Editor)
+// One-Time Setup Helper (Safe to re-run when adding new tabs like Log_Izin)
 // ============================================================================
 function setupSheets() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -133,10 +146,44 @@ function setupSheets() {
     widths.forEach((w, idx) => logSheet.setColumnWidth(idx + 1, w));
   }
 
-  // 3. Ensure current month attendance matrix sheet exists
+  // 3. Initialize Log_Izin
+  ensureIzinSheet_(ss);
+
+  // 4. Ensure current "<Bulan> <YYYY>" attendance matrix sheet exists
   ensureMonthlySheet_(ss, new Date());
 
   Logger.log("setupSheets() completed successfully.");
+}
+
+function ensureIzinSheet_(ss) {
+  let izinSheet = ss.getSheetByName(SHEET_IZIN);
+  if (!izinSheet) {
+    izinSheet = ss.insertSheet(SHEET_IZIN);
+  }
+
+  if (izinSheet.getLastRow() === 0) {
+    const izinHeaders = [
+      "Timestamp (WIB)",
+      "Nama Asatidz",
+      "Jenis",
+      "Kode",
+      "Tanggal Mulai",
+      "Tanggal Selesai",
+      "Jumlah Hari",
+      "Alasan / Keterangan",
+      "Catatan Pengganti / Kelas",
+      "Link Lampiran (Drive)",
+      "Status",
+    ];
+    izinSheet.getRange(1, 1, 1, izinHeaders.length).setValues([izinHeaders]);
+    styleHeaderRow_(izinSheet, 1, izinHeaders.length, "#234F3D");
+    izinSheet.setFrozenRows(1);
+
+    const widths = [165, 250, 90, 65, 115, 115, 95, 280, 220, 240, 110];
+    widths.forEach((w, idx) => izinSheet.setColumnWidth(idx + 1, w));
+  }
+
+  return izinSheet;
 }
 
 // ============================================================================
@@ -161,7 +208,7 @@ function doGet(e) {
     const now = new Date();
     return jsonResponse_({
       ok: true,
-      service: "IHS Deenovate Attendance API",
+      service: "IHS Deenovate Portal API",
       timezone: TIMEZONE,
       serverTimeWib: Utilities.formatDate(now, TIMEZONE, "yyyy-MM-dd HH:mm:ss"),
     });
@@ -175,16 +222,19 @@ function doGet(e) {
 
 // ============================================================================
 // HTTP POST Endpoint (CORS-safe text/plain JSON payload)
+// Routes:
+//   - action === "izin"       -> Leave / Sakit / Cuti submission
+//   - default / "attendance"  -> Clock In / Clock Out submission
 // ============================================================================
 function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
-    // Prevent race conditions during simultaneous morning clock-ins
+    // Prevent race conditions during simultaneous morning clock-ins / submissions
     lock.waitLock(25000);
   } catch (_lockErr) {
     return jsonResponse_({
       ok: false,
-      error: "Server sedang sibuk memproses presensi lain. Silakan coba beberapa detik lagi.",
+      error: "Server sedang sibuk memproses data lain. Silakan coba beberapa detik lagi.",
     });
   }
 
@@ -192,7 +242,7 @@ function doPost(e) {
     if (!e || !e.postData || !e.postData.contents) {
       return jsonResponse_({
         ok: false,
-        error: "Payload presensi kosong.",
+        error: "Payload permintaan kosong.",
       });
     }
 
@@ -206,172 +256,342 @@ function doPost(e) {
       });
     }
 
-    const name = String(payload.name || "").trim();
-    const pin = String(payload.pin || "").trim();
-    const mode = String(payload.mode || "").trim().toUpperCase();
-    const lat = Number(payload.lat);
-    const lng = Number(payload.lng);
-    const accuracy = Math.round(Number(payload.accuracy || 0));
-    const note = String(payload.note || "").trim();
-    const photoBase64 = String(payload.photoBase64 || "").trim();
-    const userAgent = String(payload.userAgent || "").trim().slice(0, 250);
-
-    // Basic field validation
-    if (!name) {
-      return jsonResponse_({ ok: false, error: "Nama Asatidz wajib dipilih." });
-    }
-    if (!/^\d{4}$/.test(pin)) {
-      return jsonResponse_({ ok: false, error: "PIN harus berupa 4 digit angka." });
-    }
-    if (mode !== "IN" && mode !== "OUT") {
-      return jsonResponse_({ ok: false, error: "Tipe presensi tidak valid (harus IN atau OUT)." });
-    }
-    if (!isFinite(lat) || !isFinite(lng) || (lat === 0 && lng === 0)) {
-      return jsonResponse_({ ok: false, error: "Koordinat GPS tidak valid." });
-    }
-    if (!photoBase64) {
-      return jsonResponse_({ ok: false, error: "Foto selfie langsung wajib disertakan." });
-    }
-
     const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const action = String(payload.action || "attendance").trim().toLowerCase();
 
-    // 1. Server-side teacher & PIN authentication (PINs never exposed to frontend)
-    const authResult = verifyTeacherPin_(ss, name, pin);
-    if (!authResult.ok) {
-      return jsonResponse_({ ok: false, error: authResult.error });
+    if (action === "izin") {
+      return handleIzinPost_(ss, payload);
     }
 
-    // 2. Server-side Haversine geofence calculation
-    const distanceMeters = calculateHaversineMeters_(
-      lat,
-      lng,
-      SCHOOL_COORDS.lat,
-      SCHOOL_COORDS.lng
-    );
-    const insideRadius = distanceMeters <= MAX_RADIUS_METERS;
-    const locationStatus = insideRadius
-      ? "Dalam Area Pondok"
-      : "Luar Area Pondok";
-
-    if (!insideRadius) {
-      if (!ALLOW_OUTSIDE_RADIUS_WITH_NOTE) {
-        return jsonResponse_({
-          ok: false,
-          error:
-            "Lokasi Anda (" +
-            distanceMeters +
-            "m) berada di luar radius " +
-            MAX_RADIUS_METERS +
-            "m dari Pondok.",
-        });
-      }
-      if (note.length < 5) {
-        return jsonResponse_({
-          ok: false,
-          error:
-            "Lokasi Anda di luar area Pondok (" +
-            distanceMeters +
-            "m). Wajib mengisi Catatan / Alasan Dinas Luar.",
-        });
-      }
-    }
-
-    const now = new Date();
-    const timestampStr = Utilities.formatDate(
-      now,
-      TIMEZONE,
-      "yyyy-MM-dd HH:mm:ss"
-    );
-    const dateStr = Utilities.formatDate(now, TIMEZONE, "yyyy-MM-dd");
-    const timeStr = Utilities.formatDate(now, TIMEZONE, "HH:mm:ss");
-    const mapsUrl =
-      "https://maps.google.com/?q=" + lat.toFixed(6) + "," + lng.toFixed(6);
-
-    const logSheet = ss.getSheetByName(SHEET_LOG);
-    if (!logSheet) {
-      return jsonResponse_({
-        ok: false,
-        error:
-          "Tab '" +
-          SHEET_LOG +
-          "' belum dibuat. Jalankan fungsi setupSheets() di Apps Script terlebih dahulu.",
-      });
-    }
-
-    // 3. Duplicate same-day scan check
-    if (PREVENT_DUPLICATE_SAME_DAY) {
-      const existingTime = findDuplicateScan_(logSheet, dateStr, name, mode);
-      if (existingTime) {
-        const modeLabel = mode === "OUT" ? "Presensi Pulang" : "Presensi Masuk";
-        return jsonResponse_({
-          ok: false,
-          error:
-            "Duplikat terdeteksi: " +
-            name +
-            " sudah melakukan " +
-            modeLabel +
-            " hari ini pada pukul " +
-            existingTime +
-            " WIB.",
-        });
-      }
-    }
-
-    // 4. Save compressed watermarked selfie JPEG to Google Drive (YYYY-MM subfolder)
-    const photoUrl = saveSelfieToDrive_(photoBase64, now, mode, name);
-
-    // 5. Append attendance row to Log_Presensi
-    logSheet.appendRow([
-      timestampStr,
-      dateStr,
-      name,
-      mode,
-      timeStr,
-      Number(lat.toFixed(6)),
-      Number(lng.toFixed(6)),
-      accuracy,
-      distanceMeters,
-      locationStatus,
-      mapsUrl,
-      photoUrl,
-      note,
-      userAgent,
-    ]);
-
-    // 6. Sync Monthly Matrix (marks "H" on valid Clock In if cell is empty)
-    const matrixUpdated = updateMonthlyMatrix_(ss, now, name, mode);
-
-    const modeTitle = mode === "OUT" ? "Presensi Pulang" : "Presensi Masuk";
-    return jsonResponse_({
-      ok: true,
-      data: {
-        timestamp: timestampStr + " WIB",
-        date: dateStr,
-        time: timeStr,
-        name: name,
-        mode: mode,
-        distanceMeters: distanceMeters,
-        locationStatus: locationStatus,
-        mapsUrl: mapsUrl,
-        photoUrl: photoUrl,
-        matrixUpdated: matrixUpdated,
-        message:
-          modeTitle +
-          " untuk " +
-          name +
-          " berhasil disimpan (" +
-          timeStr +
-          " WIB).",
-      },
-    });
+    return handleAttendancePost_(ss, payload);
   } catch (err) {
     return jsonResponse_({
       ok: false,
-      error: "Kesalahan server saat memproses presensi: " + err.message,
+      error: "Kesalahan server saat memproses permintaan: " + err.message,
     });
   } finally {
     lock.releaseLock();
   }
+}
+
+// ============================================================================
+// Attendance Submission Handler (Clock In / Clock Out)
+// ============================================================================
+function handleAttendancePost_(ss, payload) {
+  const name = String(payload.name || "").trim();
+  const pin = String(payload.pin || "").trim();
+  const mode = String(payload.mode || "").trim().toUpperCase();
+  const lat = Number(payload.lat);
+  const lng = Number(payload.lng);
+  const accuracy = Math.round(Number(payload.accuracy || 0));
+  const note = String(payload.note || "").trim();
+  const photoBase64 = String(payload.photoBase64 || "").trim();
+  const userAgent = String(payload.userAgent || "").trim().slice(0, 250);
+
+  if (!name) {
+    return jsonResponse_({ ok: false, error: "Nama Asatidz wajib dipilih." });
+  }
+  if (!/^\d{4}$/.test(pin)) {
+    return jsonResponse_({ ok: false, error: "PIN harus berupa 4 digit angka." });
+  }
+  if (mode !== "IN" && mode !== "OUT") {
+    return jsonResponse_({ ok: false, error: "Tipe presensi tidak valid (harus IN atau OUT)." });
+  }
+  if (!isFinite(lat) || !isFinite(lng) || (lat === 0 && lng === 0)) {
+    return jsonResponse_({ ok: false, error: "Koordinat GPS tidak valid." });
+  }
+  if (!photoBase64) {
+    return jsonResponse_({ ok: false, error: "Foto selfie langsung wajib disertakan." });
+  }
+
+  // 1. Server-side teacher & PIN authentication
+  const authResult = verifyTeacherPin_(ss, name, pin);
+  if (!authResult.ok) {
+    return jsonResponse_({ ok: false, error: authResult.error });
+  }
+
+  // 2. Server-side Haversine geofence calculation
+  const distanceMeters = calculateHaversineMeters_(
+    lat,
+    lng,
+    SCHOOL_COORDS.lat,
+    SCHOOL_COORDS.lng
+  );
+  const insideRadius = distanceMeters <= MAX_RADIUS_METERS;
+  const locationStatus = insideRadius
+    ? "Dalam Area Pondok"
+    : "Luar Area Pondok";
+
+  if (!insideRadius) {
+    if (!ALLOW_OUTSIDE_RADIUS_WITH_NOTE) {
+      return jsonResponse_({
+        ok: false,
+        error:
+          "Lokasi Anda (" +
+          distanceMeters +
+          "m) berada di luar radius " +
+          MAX_RADIUS_METERS +
+          "m dari Pondok.",
+      });
+    }
+    if (note.length < 5) {
+      return jsonResponse_({
+        ok: false,
+        error:
+          "Lokasi Anda di luar area Pondok (" +
+          distanceMeters +
+          "m). Wajib mengisi Catatan / Alasan Dinas Luar.",
+      });
+    }
+  }
+
+  const now = new Date();
+  const timestampStr = Utilities.formatDate(
+    now,
+    TIMEZONE,
+    "yyyy-MM-dd HH:mm:ss"
+  );
+  const dateStr = Utilities.formatDate(now, TIMEZONE, "yyyy-MM-dd");
+  const timeStr = Utilities.formatDate(now, TIMEZONE, "HH:mm:ss");
+  const mapsUrl =
+    "https://maps.google.com/?q=" + lat.toFixed(6) + "," + lng.toFixed(6);
+
+  const logSheet = ss.getSheetByName(SHEET_LOG);
+  if (!logSheet) {
+    return jsonResponse_({
+      ok: false,
+      error:
+        "Tab '" +
+        SHEET_LOG +
+        "' belum dibuat. Jalankan fungsi setupSheets() di Apps Script terlebih dahulu.",
+    });
+  }
+
+  // 3. Duplicate same-day scan check
+  if (PREVENT_DUPLICATE_SAME_DAY) {
+    const existingTime = findDuplicateScan_(logSheet, dateStr, name, mode);
+    if (existingTime) {
+      const modeLabel = mode === "OUT" ? "Presensi Pulang" : "Presensi Masuk";
+      return jsonResponse_({
+        ok: false,
+        error:
+          "Duplikat terdeteksi: " +
+          name +
+          " sudah melakukan " +
+          modeLabel +
+          " hari ini pada pukul " +
+          existingTime +
+          " WIB.",
+      });
+    }
+  }
+
+  // 4. Save compressed watermarked selfie JPEG to Google Drive (YYYY-MM subfolder)
+  const photoUrl = saveSelfieToDrive_(photoBase64, now, mode, name);
+
+  // 5. Append attendance row to Log_Presensi
+  logSheet.appendRow([
+    timestampStr,
+    dateStr,
+    name,
+    mode,
+    timeStr,
+    Number(lat.toFixed(6)),
+    Number(lng.toFixed(6)),
+    accuracy,
+    distanceMeters,
+    locationStatus,
+    mapsUrl,
+    photoUrl,
+    note,
+    userAgent,
+  ]);
+
+  // 6. Sync Monthly Matrix (marks "H" on valid Clock In if cell is empty)
+  const matrixUpdated = updateMonthlyMatrix_(ss, now, name, mode);
+
+  const modeTitle = mode === "OUT" ? "Presensi Pulang" : "Presensi Masuk";
+  return jsonResponse_({
+    ok: true,
+    data: {
+      timestamp: timestampStr + " WIB",
+      date: dateStr,
+      time: timeStr,
+      name: name,
+      mode: mode,
+      distanceMeters: distanceMeters,
+      locationStatus: locationStatus,
+      mapsUrl: mapsUrl,
+      photoUrl: photoUrl,
+      matrixUpdated: matrixUpdated,
+      message:
+        modeTitle +
+        " untuk " +
+        name +
+        " berhasil disimpan (" +
+        timeStr +
+        " WIB).",
+    },
+  });
+}
+
+// ============================================================================
+// Izin / Sakit / Cuti Submission Handler
+// ============================================================================
+function handleIzinPost_(ss, payload) {
+  const name = String(payload.name || "").trim();
+  const pin = String(payload.pin || "").trim();
+  const typeCode = String(payload.typeCode || "").trim().toUpperCase();
+  const startDateStr = String(payload.startDate || "").trim();
+  const endDateStr = String(payload.endDate || "").trim();
+  const reason = String(payload.reason || "").trim();
+  const substituteNote = String(payload.substituteNote || "").trim().slice(0, 240);
+  const attachmentBase64 = String(payload.attachmentBase64 || "").trim();
+
+  if (!name) {
+    return jsonResponse_({ ok: false, error: "Nama Asatidz wajib dipilih." });
+  }
+  if (!/^\d{4}$/.test(pin)) {
+    return jsonResponse_({ ok: false, error: "PIN harus berupa 4 digit angka." });
+  }
+  if (!IZIN_TYPE_MAP[typeCode]) {
+    return jsonResponse_({
+      ok: false,
+      error: "Jenis pengajuan tidak valid (pilih Izin, Sakit, atau Cuti).",
+    });
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDateStr) || !/^\d{4}-\d{2}-\d{2}$/.test(endDateStr)) {
+    return jsonResponse_({
+      ok: false,
+      error: "Format tanggal mulai dan selesai harus YYYY-MM-DD.",
+    });
+  }
+  if (reason.length < 5) {
+    return jsonResponse_({
+      ok: false,
+      error: "Alasan / keterangan izin wajib diisi minimal 5 karakter.",
+    });
+  }
+
+  // Parse calendar dates safely at noon Jakarta time to avoid timezone drift
+  const startDate = parseJakartaDate_(startDateStr);
+  const endDate = parseJakartaDate_(endDateStr);
+  if (endDate.getTime() < startDate.getTime()) {
+    return jsonResponse_({
+      ok: false,
+      error: "Tanggal selesai tidak boleh lebih awal dari tanggal mulai.",
+    });
+  }
+
+  const totalDays =
+    Math.round((endDate.getTime() - startDate.getTime()) / 86400000) + 1;
+  if (totalDays > MAX_IZIN_DAYS) {
+    return jsonResponse_({
+      ok: false,
+      error:
+        "Rentang pengajuan maksimal " +
+        MAX_IZIN_DAYS +
+        " hari per pengiriman. Hubungi admin untuk cuti lebih panjang.",
+    });
+  }
+
+  // 1. Verify teacher PIN server-side
+  const authResult = verifyTeacherPin_(ss, name, pin);
+  if (!authResult.ok) {
+    return jsonResponse_({ ok: false, error: authResult.error });
+  }
+
+  const izinSheet = ensureIzinSheet_(ss);
+
+  // 2. Prevent accidental exact duplicate submission
+  if (findDuplicateIzin_(izinSheet, name, typeCode, startDateStr, endDateStr)) {
+    return jsonResponse_({
+      ok: false,
+      error:
+        "Pengajuan " +
+        IZIN_TYPE_MAP[typeCode] +
+        " untuk " +
+        name +
+        " pada tanggal " +
+        startDateStr +
+        (startDateStr !== endDateStr ? " s/d " + endDateStr : "") +
+        " sudah pernah tercatat.",
+    });
+  }
+
+  const now = new Date();
+  const timestampStr = Utilities.formatDate(
+    now,
+    TIMEZONE,
+    "yyyy-MM-dd HH:mm:ss"
+  );
+
+  // 3. Optional supporting attachment upload (e.g. Surat Dokter)
+  let attachmentUrl = "";
+  if (attachmentBase64) {
+    attachmentUrl = saveIzinAttachmentToDrive_(
+      attachmentBase64,
+      now,
+      typeCode,
+      name
+    );
+  }
+
+  // 4. Append row to Log_Izin
+  const typeLabel = IZIN_TYPE_MAP[typeCode];
+  izinSheet.appendRow([
+    timestampStr,
+    name,
+    typeLabel,
+    typeCode,
+    startDateStr,
+    endDateStr,
+    totalDays,
+    reason,
+    substituteNote,
+    attachmentUrl,
+    "Tercatat",
+  ]);
+
+  // 5. Mark each requested date on the corresponding "<Bulan> <YYYY>" matrix tab
+  let markedDays = 0;
+  const touchedSheets = {};
+  for (let i = 0; i < totalDays; i++) {
+    const dayDate = new Date(startDate.getTime() + i * 86400000);
+    const res = markMonthlyMatrixCell_(ss, dayDate, name, typeCode);
+    if (res.updated) {
+      markedDays++;
+    }
+    if (res.sheetName) {
+      touchedSheets[res.sheetName] = true;
+    }
+  }
+
+  const sheetList = Object.keys(touchedSheets);
+
+  return jsonResponse_({
+    ok: true,
+    data: {
+      timestamp: timestampStr + " WIB",
+      name: name,
+      typeCode: typeCode,
+      typeLabel: typeLabel,
+      startDate: startDateStr,
+      endDate: endDateStr,
+      totalDays: totalDays,
+      markedDays: markedDays,
+      monthlySheets: sheetList,
+      attachmentUrl: attachmentUrl,
+      message:
+        "Pengajuan " +
+        typeLabel +
+        " (" +
+        totalDays +
+        " hari) untuk " +
+        name +
+        " berhasil dicatat.",
+    },
+  });
 }
 
 // ============================================================================
@@ -456,7 +676,7 @@ function findDuplicateScan_(logSheet, dateStr, teacherName, mode) {
   const lastRow = logSheet.getLastRow();
   if (lastRow < 2) return null;
 
-  // Inspect up to the last 250 entries for fast O(1) recent lookup
+  // Inspect up to the last 250 entries for fast recent lookup
   const startRow = Math.max(2, lastRow - 249);
   const numRows = lastRow - startRow + 1;
   const rows = logSheet.getRange(startRow, 1, numRows, 5).getDisplayValues();
@@ -474,9 +694,50 @@ function findDuplicateScan_(logSheet, dateStr, teacherName, mode) {
   return null;
 }
 
+function findDuplicateIzin_(izinSheet, teacherName, typeCode, startDateStr, endDateStr) {
+  const lastRow = izinSheet.getLastRow();
+  if (lastRow < 2) return false;
+
+  const startRow = Math.max(2, lastRow - 249);
+  const numRows = lastRow - startRow + 1;
+  const rows = izinSheet.getRange(startRow, 1, numRows, 6).getDisplayValues();
+
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const rowName = String(rows[i][1] || "").trim();
+    const rowCode = String(rows[i][3] || "").trim().toUpperCase();
+    const rowStart = String(rows[i][4] || "").trim();
+    const rowEnd = String(rows[i][5] || "").trim();
+
+    if (
+      rowName === teacherName &&
+      rowCode === typeCode &&
+      rowStart === startDateStr &&
+      rowEnd === endDateStr
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // ============================================================================
-// Google Drive Selfie Photo Storage (YYYY-MM Subfolder)
+// Google Drive Storage (Selfie Photos & Optional Izin Attachments)
 // ============================================================================
+function getOrCreateSubfolder_(parentFolder, name) {
+  const existing = parentFolder.getFoldersByName(name);
+  if (existing.hasNext()) {
+    return existing.next();
+  }
+  return parentFolder.createFolder(name);
+}
+
+function sanitizeFileSegment_(str) {
+  return String(str || "")
+    .replace(/[^a-zA-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 48);
+}
+
 function saveSelfieToDrive_(photoBase64, now, mode, teacherName) {
   if (
     !DRIVE_FOLDER_ID ||
@@ -489,25 +750,41 @@ function saveSelfieToDrive_(photoBase64, now, mode, teacherName) {
 
   const rootFolder = DriveApp.getFolderById(DRIVE_FOLDER_ID);
   const monthFolderName = Utilities.formatDate(now, TIMEZONE, "yyyy-MM");
+  const monthFolder = getOrCreateSubfolder_(rootFolder, monthFolderName);
 
-  let monthFolder;
-  const existingFolders = rootFolder.getFoldersByName(monthFolderName);
-  if (existingFolders.hasNext()) {
-    monthFolder = existingFolders.next();
-  } else {
-    monthFolder = rootFolder.createFolder(monthFolderName);
-  }
-
-  // Strip data URL prefix if present
   const cleanBase64 = photoBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, "");
   const decodedBytes = Utilities.base64Decode(cleanBase64);
 
   const stamp = Utilities.formatDate(now, TIMEZONE, "yyyyMMdd_HHmmss");
-  const safeName = teacherName
-    .replace(/[^a-zA-Z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 48);
-  const fileName = stamp + "_" + mode + "_" + safeName + ".jpg";
+  const fileName = stamp + "_" + mode + "_" + sanitizeFileSegment_(teacherName) + ".jpg";
+
+  const blob = Utilities.newBlob(decodedBytes, "image/jpeg", fileName);
+  const file = monthFolder.createFile(blob);
+
+  return file.getUrl();
+}
+
+function saveIzinAttachmentToDrive_(attachmentBase64, now, typeCode, teacherName) {
+  if (
+    !DRIVE_FOLDER_ID ||
+    DRIVE_FOLDER_ID.indexOf("PASTE_GOOGLE_DRIVE_FOLDER_ID_HERE") !== -1
+  ) {
+    throw new Error(
+      "DRIVE_FOLDER_ID belum diisi di backend/Code.gs. Silakan masukkan Folder ID Google Drive."
+    );
+  }
+
+  const rootFolder = DriveApp.getFolderById(DRIVE_FOLDER_ID);
+  const izinRoot = getOrCreateSubfolder_(rootFolder, "Lampiran_Izin");
+  const monthFolderName = Utilities.formatDate(now, TIMEZONE, "yyyy-MM");
+  const monthFolder = getOrCreateSubfolder_(izinRoot, monthFolderName);
+
+  const cleanBase64 = attachmentBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, "");
+  const decodedBytes = Utilities.base64Decode(cleanBase64);
+
+  const stamp = Utilities.formatDate(now, TIMEZONE, "yyyyMMdd_HHmmss");
+  const fileName =
+    stamp + "_IZIN_" + typeCode + "_" + sanitizeFileSegment_(teacherName) + ".jpg";
 
   const blob = Utilities.newBlob(decodedBytes, "image/jpeg", fileName);
   const file = monthFolder.createFile(blob);
@@ -516,23 +793,28 @@ function saveSelfieToDrive_(photoBase64, now, mode, teacherName) {
 }
 
 // ============================================================================
-// Monthly Attendance Matrix Sync (Januari .. Desember)
+// Monthly Attendance Matrix Sync ("<Bulan> <YYYY>", e.g. "Januari 2027")
 // ============================================================================
 /**
- * Locates (or creates from Template_Bulanan / standard layout) the current
- * Indonesian month tab, finds teacher name in Column B (Rows 8–17+), locates
- * day of month 1–31 in Row 7 (Cols C–AG), and marks "H" on Clock In if empty.
+ * Marks "H" upon valid Clock In (IN) if the cell is currently empty.
  * Preserves COUNTIF summary formulas in AH:AL (Hadir, Izin, Sakit, Alpa, Cuti).
  */
 function updateMonthlyMatrix_(ss, now, teacherName, mode) {
   if (mode !== "IN") {
     return false;
   }
+  return markMonthlyMatrixCell_(ss, now, teacherName, "H").updated;
+}
 
-  const monthSheet = ensureMonthlySheet_(ss, now);
-  if (!monthSheet) return false;
+/**
+ * Shared monthly matrix writer for both Attendance ("H") and Leave ("I"/"S"/"C").
+ * Automatically creates "<Bulan> <YYYY>" tabs across month and year rollovers.
+ */
+function markMonthlyMatrixCell_(ss, dateObj, teacherName, code) {
+  const monthSheet = ensureMonthlySheet_(ss, dateObj);
+  if (!monthSheet) return { updated: false, sheetName: "" };
 
-  const dayOfMonth = Number(Utilities.formatDate(now, TIMEZONE, "d"));
+  const dayOfMonth = Number(Utilities.formatDate(dateObj, TIMEZONE, "d"));
 
   // Locate day column in Row 7 across C7:AG7 (columns 3..33)
   const dayHeaderValues = monthSheet.getRange(7, 3, 1, 31).getDisplayValues()[0];
@@ -544,7 +826,6 @@ function updateMonthlyMatrix_(ss, now, teacherName, mode) {
     }
   }
   if (targetCol === -1) {
-    // Fallback to standard 1-indexed offset (C = day 1 -> col 2 + day)
     targetCol = 2 + dayOfMonth;
   }
 
@@ -564,27 +845,28 @@ function updateMonthlyMatrix_(ss, now, teacherName, mode) {
   }
 
   if (targetRow === -1) {
-    return false;
+    return { updated: false, sheetName: monthSheet.getName() };
   }
 
   const targetCell = monthSheet.getRange(targetRow, targetCol);
   const currentVal = String(targetCell.getDisplayValue() || "").trim();
 
-  // Only write "H" if cell is currently empty (never overwrite I/S/C/existing H)
+  // Only write code if cell is currently empty (never overwrite existing H/I/S/C)
   if (currentVal === "") {
-    targetCell.setValue("H");
-    return true;
+    targetCell.setValue(code);
+    return { updated: true, sheetName: monthSheet.getName() };
   }
 
-  return false;
+  return { updated: false, sheetName: monthSheet.getName() };
 }
 
-function ensureMonthlySheet_(ss, now) {
-  const monthIdx = Number(Utilities.formatDate(now, TIMEZONE, "M")) - 1;
-  const yearStr = Utilities.formatDate(now, TIMEZONE, "yyyy");
+function ensureMonthlySheet_(ss, dateObj) {
+  const monthIdx = Number(Utilities.formatDate(dateObj, TIMEZONE, "M")) - 1;
+  const yearStr = Utilities.formatDate(dateObj, TIMEZONE, "yyyy");
   const monthName = INDONESIAN_MONTHS[monthIdx];
+  const sheetTitle = monthName + " " + yearStr; // e.g. "Desember 2026", "Januari 2027"
 
-  let sheet = ss.getSheetByName(monthName);
+  let sheet = ss.getSheetByName(sheetTitle);
   if (sheet) {
     return sheet;
   }
@@ -592,14 +874,14 @@ function ensureMonthlySheet_(ss, now) {
   // Clone from Template_Bulanan if the school maintains a custom formatted template
   const template = ss.getSheetByName(SHEET_MONTHLY_TEMPLATE);
   if (template) {
-    sheet = template.copyTo(ss).setName(monthName);
+    sheet = template.copyTo(ss).setName(sheetTitle);
     return sheet;
   }
 
   // Otherwise build the official IHS Deenovate monthly matrix layout cleanly
-  sheet = ss.insertSheet(monthName);
+  sheet = ss.insertSheet(sheetTitle);
 
-  // Title block
+  // Title block (written directly to A1/A2 without merge so setFrozenColumns(2) works)
   sheet
     .getRange("A1")
     .setValue("REKAP PRESENSI ASATIDZ — ISLAMIC HOMESCHOOLING (IHS) DEENOVATE")
@@ -608,7 +890,7 @@ function ensureMonthlySheet_(ss, now) {
     .setFontColor("#234F3D");
   sheet
     .getRange("A2")
-    .setValue("Bulan: " + monthName + " " + yearStr)
+    .setValue("Bulan: " + sheetTitle)
     .setFontWeight("bold")
     .setFontSize(10)
     .setFontColor("#485B52");
@@ -666,8 +948,17 @@ function ensureMonthlySheet_(ss, now) {
 }
 
 // ============================================================================
-// Geometry & Formatting Utilities
+// Geometry, Date & Formatting Utilities
 // ============================================================================
+function parseJakartaDate_(ymdStr) {
+  const parts = ymdStr.split("-");
+  const y = Number(parts[0]);
+  const m = Number(parts[1]) - 1;
+  const d = Number(parts[2]);
+  // Construct at 12:00 UTC+7 (05:00 UTC) so date formatting in Asia/Jakarta is exact
+  return new Date(Date.UTC(y, m, d, 5, 0, 0));
+}
+
 function calculateHaversineMeters_(lat1, lng1, lat2, lng2) {
   const R = 6371000;
   const toRad = function (deg) {

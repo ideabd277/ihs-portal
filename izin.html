@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#234F3D" />
+    <meta
+      name="description"
+      content="Pengajuan Izin, Sakit, dan Cuti Asatidz Islamic Homeschooling (IHS) Deenovate — tersinkron otomatis ke Log_Izin dan rekap presensi bulanan."
+    />
+    <title>Pengajuan Izin — IHS Deenovate</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23234F3D'/%3E%3Cpath d='M32 12L14 20v12c0 12.2 7.8 20.6 18 24 10.2-3.4 18-11.8 18-24V20L32 12z' fill='none' stroke='%23FFFFFF' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M24 33l5.5 5.5L41 27' fill='none' stroke='%236EE7B7' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/styles.css" />
+  </head>
+
+  <body data-mode="izin">
+    <div class="app-shell">
+      <!-- =================================================================
+           Header & Live WIB Clock
+           ================================================================= -->
+      <header class="portal-header">
+        <div class="header-top">
+          <div class="brand-lockup">
+            <div class="brand-mark" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="16" y1="13" x2="8" y2="13" />
+                <line x1="16" y1="17" x2="8" y2="17" />
+              </svg>
+            </div>
+            <div class="brand-text">
+              <h1 class="brand-title" id="schoolShortName">IHS Deenovate</h1>
+              <p class="brand-subtitle">Pengajuan Izin, Sakit &amp; Cuti</p>
+            </div>
+          </div>
+
+          <div class="mode-badge" aria-live="polite">
+            <span class="mode-badge-dot" aria-hidden="true"></span>
+            <span>Izin / Cuti</span>
+          </div>
+        </div>
+
+        <section class="clock-panel" aria-label="Jam digital WIB">
+          <div class="clock-left">
+            <span class="clock-date" id="clockDate">Memuat tanggal...</span>
+            <div class="clock-time-row">
+              <span class="clock-time" id="clockTime">--:--:--</span>
+              <span class="clock-tz">WIB</span>
+            </div>
+          </div>
+          <div class="clock-mode-copy">
+            <strong>Form Izin</strong>
+            <span>Sinkron ke rekap bulanan</span>
+          </div>
+        </section>
+      </header>
+
+      <!-- =================================================================
+           Main Izin Workflow
+           ================================================================= -->
+      <main class="main-content">
+        <!-- Warning banner shown when GAS_WEB_APP_URL is still a placeholder -->
+        <div
+          class="banner banner-warning hidden"
+          id="configBanner"
+          role="alert"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
+            />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <div>
+            <span class="banner-title">Backend Google Sheets Belum Terhubung</span>
+            Isi <code>GAS_WEB_APP_URL</code> pada
+            <code>assets/js/config.js</code> agar pengajuan izin tersimpan ke
+            <code>Log_Izin</code> dan rekap bulanan.
+          </div>
+        </div>
+
+        <!-- Dynamic Error Banner -->
+        <div
+          class="banner banner-danger hidden"
+          id="errorBanner"
+          role="alert"
+          aria-live="assertive"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <div>
+            <span class="banner-title" id="errorBannerTitle">Pengajuan Gagal</span>
+            <span id="errorBannerText"></span>
+          </div>
+        </div>
+
+        <form id="izinForm" novalidate>
+          <div class="form-stack">
+            <!-- Step 1: Identitas Asatidz -->
+            <section class="card" aria-labelledby="headingIdentity">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="step-badge" aria-hidden="true">1</span>
+                  <div>
+                    <h2 class="card-title" id="headingIdentity">
+                      Identitas Asatidz
+                    </h2>
+                    <p class="card-subtitle">
+                      Pilih nama Anda dan masukkan 4 digit PIN pribadi
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-stack">
+                <div class="field-group">
+                  <div class="field-label-row">
+                    <label class="field-label" for="teacherSelect"
+                      >Nama Asatidz</label
+                    >
+                    <span class="field-hint" id="rosterSyncHint"
+                      >10 Asatidz terdaftar</span
+                    >
+                  </div>
+                  <div class="select-wrapper">
+                    <select
+                      id="teacherSelect"
+                      name="teacher"
+                      class="select-control"
+                      required
+                    >
+                      <option value="">-- Pilih Nama Asatidz --</option>
+                    </select>
+                    <span class="select-chevron" aria-hidden="true">
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <polyline points="6 9 12 15 18 9" />
+                      </svg>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="field-group">
+                  <div class="field-label-row">
+                    <label class="field-label" for="pinInput"
+                      >PIN Presensi (4 Digit)</label
+                    >
+                    <span class="field-hint">Diverifikasi di server</span>
+                  </div>
+                  <div class="pin-wrapper">
+                    <input
+                      id="pinInput"
+                      name="pin"
+                      type="password"
+                      class="input-control pin-input"
+                      inputmode="numeric"
+                      pattern="[0-9]{4}"
+                      maxlength="4"
+                      autocomplete="one-time-code"
+                      placeholder="Masukkan 4 digit PIN"
+                      required
+                    />
+                    <button
+                      type="button"
+                      class="pin-toggle-btn"
+                      id="pinToggleBtn"
+                      aria-label="Tampilkan PIN"
+                      aria-pressed="false"
+                    >
+                      <svg
+                        id="pinEyeOpen"
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                      <svg
+                        id="pinEyeClosed"
+                        class="hidden"
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path
+                          d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"
+                        />
+                        <line x1="1" y1="1" x2="23" y2="23" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Step 2: Jenis & Tanggal Pengajuan -->
+            <section class="card" aria-labelledby="headingLeaveDetail">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="step-badge" aria-hidden="true">2</span>
+                  <div>
+                    <h2 class="card-title" id="headingLeaveDetail">
+                      Detail Pengajuan
+                    </h2>
+                    <p class="card-subtitle">
+                      Otomatis menandai kode I / S / C di rekap bulanan
+                    </p>
+                  </div>
+                </div>
+                <span
+                  class="status-pill status-pill--success"
+                  id="durationBadge"
+                  >1 Hari</span
+                >
+              </div>
+
+              <div class="form-stack">
+                <div class="field-group">
+                  <span class="field-label">Jenis Ketidakhadiran</span>
+                  <div
+                    class="leave-type-grid"
+                    role="radiogroup"
+                    aria-label="Pilih jenis pengajuan"
+                  >
+                    <label class="leave-type-card is-selected" data-type-card="I">
+                      <input
+                        type="radio"
+                        name="leaveType"
+                        value="I"
+                        checked
+                      />
+                      <span class="leave-type-code">I</span>
+                      <span class="leave-type-name">Izin</span>
+                      <span class="leave-type-desc">Urusan keluarga / pribadi</span>
+                    </label>
+
+                    <label class="leave-type-card" data-type-card="S">
+                      <input type="radio" name="leaveType" value="S" />
+                      <span class="leave-type-code">S</span>
+                      <span class="leave-type-name">Sakit</span>
+                      <span class="leave-type-desc">Istirahat / surat dokter</span>
+                    </label>
+
+                    <label class="leave-type-card" data-type-card="C">
+                      <input type="radio" name="leaveType" value="C" />
+                      <span class="leave-type-code">C</span>
+                      <span class="leave-type-name">Cuti</span>
+                      <span class="leave-type-desc">Cuti terencana</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="date-grid">
+                  <div class="field-group">
+                    <label class="field-label" for="startDateInput"
+                      >Tanggal Mulai</label
+                    >
+                    <input
+                      id="startDateInput"
+                      name="startDate"
+                      type="date"
+                      class="input-control"
+                      required
+                    />
+                  </div>
+
+                  <div class="field-group">
+                    <label class="field-label" for="endDateInput"
+                      >Tanggal Selesai</label
+                    >
+                    <input
+                      id="endDateInput"
+                      name="endDate"
+                      type="date"
+                      class="input-control"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div class="duration-bar" id="durationSummaryBar">
+                  <span>Total durasi pengajuan</span>
+                  <strong id="durationText">1 Hari (Kode: I)</strong>
+                </div>
+
+                <div class="field-group">
+                  <div class="field-label-row">
+                    <label class="field-label" for="reasonInput"
+                      >Alasan / Keterangan</label
+                    >
+                    <span class="field-hint">Wajib (min. 5 karakter)</span>
+                  </div>
+                  <textarea
+                    id="reasonInput"
+                    name="reason"
+                    class="textarea-control"
+                    maxlength="320"
+                    placeholder="Contoh: Sakit demam dan perlu istirahat / menghadiri acara keluarga..."
+                    required
+                  ></textarea>
+                </div>
+
+                <div class="field-group">
+                  <div class="field-label-row">
+                    <label class="field-label" for="substituteInput"
+                      >Pengganti / Titipan Tugas Kelas</label
+                    >
+                    <span class="field-hint">Opsional</span>
+                  </div>
+                  <input
+                    id="substituteInput"
+                    name="substituteNote"
+                    type="text"
+                    class="input-control"
+                    maxlength="160"
+                    placeholder="Contoh: Digantikan Ust. Ramdhan / tugas mandiri di grup"
+                  />
+                </div>
+              </div>
+            </section>
+
+            <!-- Step 3: Optional Supporting Attachment -->
+            <section class="card" aria-labelledby="headingAttachment">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="step-badge" aria-hidden="true">3</span>
+                  <div>
+                    <h2 class="card-title" id="headingAttachment">
+                      Lampiran Bukti (Opsional)
+                    </h2>
+                    <p class="card-subtitle">
+                      Surat dokter, resep, atau bukti pendukung lainnya
+                    </p>
+                  </div>
+                </div>
+                <span
+                  class="status-pill status-pill--neutral"
+                  id="attachmentStatusPill"
+                  >Opsional</span
+                >
+              </div>
+
+              <label class="upload-zone" id="uploadZone" for="attachmentInput">
+                <input
+                  id="attachmentInput"
+                  type="file"
+                  accept="image/*"
+                  aria-label="Unggah foto lampiran surat dokter atau bukti izin"
+                />
+                <span class="upload-zone-icon" aria-hidden="true">
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                  </svg>
+                </span>
+                <p class="upload-zone-title">Pilih atau Foto Lampiran</p>
+                <p class="upload-zone-desc">
+                  Format gambar (JPG/PNG) — dikompres otomatis sebelum dikirim
+                </p>
+              </label>
+
+              <div
+                class="attachment-preview-box hidden"
+                id="attachmentPreviewBox"
+              >
+                <img
+                  id="attachmentPreviewImg"
+                  class="attachment-preview-img"
+                  alt="Pratinjau lampiran izin"
+                />
+                <div class="attachment-preview-bar">
+                  <span id="attachmentMetaText">Lampiran siap</span>
+                  <button
+                    type="button"
+                    class="btn btn-ghost"
+                    id="removeAttachmentBtn"
+                  >
+                    Hapus
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <!-- Step 4: Readiness & Submit -->
+            <section class="card" aria-labelledby="headingSubmit">
+              <div class="card-header" style="margin-bottom: 12px">
+                <div class="card-title-group">
+                  <span class="step-badge" aria-hidden="true">4</span>
+                  <div>
+                    <h2 class="card-title" id="headingSubmit">
+                      Kirim Pengajuan Izin
+                    </h2>
+                    <p class="card-subtitle">
+                      Data langsung masuk ke Log_Izin dan rekap bulanan
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <ul class="readiness-list" aria-label="Kelengkapan pengajuan">
+                <li class="readiness-item" id="checkIdentity">
+                  <span class="readiness-icon" aria-hidden="true">•</span>
+                  <span>Nama &amp; PIN</span>
+                </li>
+                <li class="readiness-item" id="checkDates">
+                  <span class="readiness-icon" aria-hidden="true">•</span>
+                  <span>Jenis &amp; Tanggal</span>
+                </li>
+                <li class="readiness-item" id="checkReason">
+                  <span class="readiness-icon" aria-hidden="true">•</span>
+                  <span>Alasan Izin</span>
+                </li>
+                <li class="readiness-item is-ready" id="checkAttachment">
+                  <span class="readiness-icon" aria-hidden="true">✓</span>
+                  <span>Lampiran (Opsional)</span>
+                </li>
+              </ul>
+
+              <button
+                type="submit"
+                class="btn btn-primary btn-submit"
+                id="submitBtn"
+                disabled
+              >
+                <span
+                  class="spinner hidden"
+                  id="submitSpinner"
+                  aria-hidden="true"
+                ></span>
+                <span id="submitBtnLabel">Kirim Pengajuan Izin</span>
+              </button>
+            </section>
+          </div>
+        </form>
+
+        <!-- ===============================================================
+             Success Receipt View
+             =============================================================== -->
+        <section
+          class="card receipt-card hidden"
+          id="receiptSection"
+          aria-live="polite"
+        >
+          <div class="receipt-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          </div>
+          <h2 class="receipt-title" id="receiptTitle">
+            Pengajuan Izin Tercatat
+          </h2>
+          <p class="receipt-subtitle" id="receiptSubtitle">
+            Data pengajuan telah disimpan ke Google Sheets.
+          </p>
+
+          <div class="receipt-rows">
+            <div class="receipt-row">
+              <span class="receipt-row-label">Waktu (WIB)</span>
+              <span class="receipt-row-value" id="receiptTime">—</span>
+            </div>
+            <div class="receipt-row">
+              <span class="receipt-row-label">Nama Asatidz</span>
+              <span class="receipt-row-value" id="receiptName">—</span>
+            </div>
+            <div class="receipt-row">
+              <span class="receipt-row-label">Jenis Pengajuan</span>
+              <span class="receipt-row-value" id="receiptType">—</span>
+            </div>
+            <div class="receipt-row">
+              <span class="receipt-row-label">Tanggal &amp; Durasi</span>
+              <span class="receipt-row-value" id="receiptDates">—</span>
+            </div>
+            <div class="receipt-row">
+              <span class="receipt-row-label">Sinkron Rekap Bulanan</span>
+              <span class="receipt-row-value" id="receiptMatrix">—</span>
+            </div>
+            <div class="receipt-row hidden" id="receiptDriveRow">
+              <span class="receipt-row-label">Lampiran Drive</span>
+              <span class="receipt-row-value">
+                <a
+                  href="#"
+                  id="receiptDriveLink"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >Buka Lampiran di Drive</a
+                >
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="btn btn-secondary btn-full"
+            id="newIzinBtn"
+          >
+            Ajukan Izin Lainnya
+          </button>
+        </section>
+
+        <footer class="portal-footer-note">
+          <div id="schoolAddressFooter">
+            Islamic Homeschooling (IHS) Deenovate
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <!-- ===================================================================
+         Multi-Page Teacher Portal Bottom Navigation
+         =================================================================== -->
+    <nav class="portal-nav" aria-label="Navigasi portal asatidz">
+      <a href="index.html" class="portal-nav-item">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="4" width="18" height="18" rx="3" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+        <span>Presensi</span>
+      </a>
+
+      <a href="izin.html" class="portal-nav-item is-active" aria-current="page">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <line x1="16" y1="13" x2="8" y2="13" />
+          <line x1="16" y1="17" x2="8" y2="17" />
+        </svg>
+        <span>Izin</span>
+      </a>
+
+      <button
+        type="button"
+        class="portal-nav-item"
+        data-soon="true"
+        data-module="Jadwal Mengajar"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+        <span>Jadwal</span>
+      </button>
+
+      <button
+        type="button"
+        class="portal-nav-item"
+        data-soon="true"
+        data-module="Rekap Mukafaah"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="2" y="5" width="20" height="14" rx="2" />
+          <line x1="2" y1="10" x2="22" y2="10" />
+        </svg>
+        <span>Mukafaah</span>
+      </button>
+    </nav>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/izin.js"></script>
+  </body>
+</html>

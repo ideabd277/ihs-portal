@@ -1205,12 +1205,203 @@ body[data-mode="out"] .camera-placeholder {
   transform: translateX(-50%) translateY(0);
 }
 
+/* ==========================================================================
+   Izin / Sakit / Cuti Module Components
+   ========================================================================== */
+
+body[data-mode="izin"] .mode-badge-dot {
+  background: #fcd34d;
+}
+
+.leave-type-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+}
+
+.leave-type-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+  padding: 13px 8px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease,
+    box-shadow 0.2s ease, transform 0.12s ease;
+}
+
+.leave-type-card:active {
+  transform: scale(0.98);
+}
+
+.leave-type-card input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.leave-type-code {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  color: var(--mode-primary);
+  font-family: var(--font-mono);
+  font-size: 0.98rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.leave-type-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.leave-type-desc {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  line-height: 1.25;
+}
+
+.leave-type-card.is-selected {
+  background: var(--mode-tint);
+  border-color: var(--mode-primary);
+  box-shadow: 0 0 0 3px var(--mode-ring);
+}
+
+.leave-type-card.is-selected .leave-type-code {
+  background: var(--mode-primary);
+  border-color: var(--mode-primary);
+  color: #ffffff;
+}
+
+.date-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.date-grid .field-group {
+  min-width: 0;
+}
+
+.date-grid .input-control {
+  min-width: 0;
+  max-width: 100%;
+  padding: 11px 10px;
+  font-size: 0.86rem;
+}
+
+.duration-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.duration-bar strong {
+  color: var(--mode-primary);
+  font-weight: 800;
+}
+
+.upload-zone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 20px 16px;
+  border-radius: var(--radius-md);
+  border: 1.5px dashed var(--border-strong);
+  background: var(--bg-subtle);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.upload-zone:hover {
+  border-color: var(--mode-primary);
+  background: var(--mode-tint);
+}
+
+.upload-zone input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.upload-zone-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  color: var(--mode-primary);
+  display: grid;
+  place-items: center;
+}
+
+.upload-zone-title {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.upload-zone-desc {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.attachment-preview-box {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.attachment-preview-img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  display: block;
+}
+
+.attachment-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
 @media (max-width: 360px) {
   .clock-time {
     font-size: 1.45rem;
   }
 
-  .readiness-list {
+  .readiness-list,
+  .date-grid {
     grid-template-columns: 1fr;
   }
 }
