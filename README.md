@@ -3,7 +3,7 @@
 Mobile-first QR Code Teacher Attendance Web App (Clock In & Clock Out) for **Islamic Homeschooling (IHS) Deenovate** — featuring live front-camera selfie capture with automatic WIB/GPS watermark, high-accuracy Haversine GPS geofencing, server-verified 4-digit PIN authentication, and seamless Google Sheets + Google Drive synchronization.
 
 Hosted on GitHub Pages at:
-**`https://mengayang20-debug.github.io/ihs-portal/`**
+**`https://ideabd277.github.io/ihs-portal/`**
 
 ---
 
@@ -80,9 +80,9 @@ ihs-portal/
    - **Source:** `Deploy from a branch`
    - **Branch:** `main` / `/ (root)` → click **Save**.
 3. Wait 1–2 minutes for GitHub Pages to publish:
-   - Clock In: `https://mengayang20-debug.github.io/ihs-portal/?mode=in`
-   - Clock Out: `https://mengayang20-debug.github.io/ihs-portal/?mode=out`
-   - Printable A4 Posters: `https://mengayang20-debug.github.io/ihs-portal/posters.html`
+   - Clock In: `https://ideabd277.github.io/ihs-portal/?mode=in`
+   - Clock Out: `https://ideabd277.github.io/ihs-portal/?mode=out`
+   - Printable A4 Posters: `https://ideabd277.github.io/ihs-portal/posters.html`
 4. Open `posters.html` in Chrome/Edge, click **Cetak Semua (2 A4)**, enable **Background graphics**, and laminate/mount both QR posters at the Pondok entrance.
 
 ---

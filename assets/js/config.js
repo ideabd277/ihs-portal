@@ -18,7 +18,7 @@ window.IHS_CONFIG = Object.freeze({
     "Jl. Rawa Betan, RT. 015/RW. 006, Kp. Cipicung, Mekarsari, Kec. Cileungsi, Kab. Bogor",
 
   // Public GitHub Pages base URL (used by posters.html QR generator)
-  PORTAL_BASE_URL: "https://mengayang20-debug.github.io/ihs-portal/",
+  PORTAL_BASE_URL: "https://ideabd277.github.io/ihs-portal/",
 
   // Pondok center coordinates for Haversine geofencing (editable)
   SCHOOL_COORDS: Object.freeze({
