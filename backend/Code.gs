@@ -18,12 +18,12 @@
 // ============================================================================
 // Configuration Constants (Keep private inside Google Apps Script)
 // ============================================================================
-const DRIVE_FOLDER_ID = "PASTE_GOOGLE_DRIVE_FOLDER_ID_HERE";
+const DRIVE_FOLDER_ID = "18aHUIFQe4sdXpwoR68pSuAXPUSrEe8i9";
 const TIMEZONE = "Asia/Jakarta";
 
 const SCHOOL_COORDS = {
-  lat: -6.4065,
-  lng: 106.965,
+  lat: -6.401254,
+  lng: 107.002701,
 };
 const MAX_RADIUS_METERS = 150;
 const ALLOW_OUTSIDE_RADIUS_WITH_NOTE = true;

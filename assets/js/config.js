@@ -21,8 +21,8 @@ window.IHS_CONFIG = Object.freeze({
 
   // Pondok center coordinates for Haversine geofencing (editable)
   SCHOOL_COORDS: Object.freeze({
-    lat: -6.4065,
-    lng: 106.965,
+    lat: -6.401254,
+    lng: 107.002701,
   }),
 
   // Geofence radius in meters
