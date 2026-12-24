@@ -8,7 +8,8 @@
 
 window.IHS_CONFIG = Object.freeze({
   // Paste your deployed Google Apps Script Web App URL (/exec) below:
-  GAS_WEB_APP_URL: "PASTE_GOOGLE_APPS_SCRIPT_WEB_APP_URL_HERE",
+  GAS_WEB_APP_URL:
+    "https://script.google.com/macros/s/AKfycbwYervPBs_3V_XpkNlNFKFv7dQwO4RHDorbIvQJSMClYdNbvD0uu-lwtPEEDPaFPWXA/exec",
 
   // Official institution identity
   SCHOOL_NAME: "Islamic Homeschooling (IHS) Deenovate",
