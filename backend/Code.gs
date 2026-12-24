@@ -601,15 +601,13 @@ function ensureMonthlySheet_(ss, now) {
 
   // Title block
   sheet
-    .getRange("A1:AL1")
-    .merge()
+    .getRange("A1")
     .setValue("REKAP PRESENSI ASATIDZ — ISLAMIC HOMESCHOOLING (IHS) DEENOVATE")
     .setFontWeight("bold")
     .setFontSize(13)
     .setFontColor("#234F3D");
   sheet
-    .getRange("A2:AL2")
-    .merge()
+    .getRange("A2")
     .setValue("Bulan: " + monthName + " " + yearStr)
     .setFontWeight("bold")
     .setFontSize(10)
